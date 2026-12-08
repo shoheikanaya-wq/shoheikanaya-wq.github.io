@@ -44,7 +44,7 @@
 
   <a class="matome" id="matome" href="matome.html">
     <b>今週のまとめ</b>
-    <span id="matomeWait">見る ›</span>
+    <span style="text-align:right"><span id="matomeWait">見る ›</span><small id="matomeSkip" style="display:block;font-size:12px;font-weight:700;color:#8a8a8a" hidden></small></span>
   </a>
 
   <a class="big" href="https://claude.ai/artifact/SebKHuBL6YSze2dmWktxvR#tsumugi" target="_blank" rel="noopener">
@@ -93,9 +93,19 @@
       const lists = await Promise.all(repos.map(r =>
         fetch('https://api.github.com/repos/shoheikanaya-wq/' + r + '/pulls?state=open&per_page=30')
           .then(res => { if (!res.ok) throw 0; return res.json(); })));
-      const n = lists.reduce((s, l) => s + l.length, 0);
+      // 2026-12-08: まとめ画面と同じ決まりで数える。古いもの・「承認しなくてOK」は別に表示
+      const DAY = 86400000, now = new Date();
+      let n = 0, skip = 0;
+      lists.forEach(l => l.forEach(p => {
+        const fresh = (p.head && p.head.ref && p.head.ref.startsWith('auto/')) || (now - new Date(p.created_at)) < 14 * DAY;
+        const m = String(p.body || '').match(/【おすすめ】[ 　:：]*([^\n]+)/);
+        const rec = m ? m[1] : '';
+        if (!fresh || /見送り|承認しなくて|しなくてよい|しなくていい|不要|閉じて|閉じる|保留|待って|まだ早/.test(rec)) skip++;
+        else n++;
+      }));
       document.getElementById('matomeWait').textContent = n ? '承認待ち ' + n + '件 ›' : '承認待ちなし ›';
       if (n) document.getElementById('matome').classList.add('wait');
+      if (skip) { const s = document.getElementById('matomeSkip'); s.textContent = '承認しなくてOK ' + skip + '件'; s.hidden = false; }
     } catch (e) {}
   })();
   // 管理者メニュー: 見出し「章平アプリ」を5回続けてタップすると出ます
